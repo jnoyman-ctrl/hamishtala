@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>המשתלה</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eef0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161a" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="המשתלה">
+<meta property="og:description" content="כניסה עם קוד">
+<meta property="og:image" content="https://jnoyman-ctrl.github.io/hamishtala/img/icon-512.png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:"Assistant";font-weight:400;src:url(fonts/assistant-hebrew-400-normal.woff2) format("woff2");unicode-range:U+0590-05FF}
+@font-face{font-family:"Assistant";font-weight:700;src:url(fonts/assistant-hebrew-700-normal.woff2) format("woff2");unicode-range:U+0590-05FF}
+@font-face{font-family:"Assistant";font-weight:700;src:url(fonts/assistant-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:700;src:url(fonts/frank-ruhl-libre-hebrew-700-normal.woff2) format("woff2");unicode-range:U+0590-05FF}
+:root{--bg:#eef0ec;--surface:#fbfcfa;--ink:#1c2630;--muted:#5f6b76;--accent:#1d5fa6;--on:#fff;--rej:#b3473b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12161a;--surface:#1a2026;--ink:#e7ebef;--muted:#93a0ac;--accent:#6eaaf0;--on:#0f1c2b;--rej:#e07d70;color-scheme:dark}}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.5 Assistant,"Segoe UI",Arial,sans-serif}
+form{box-sizing:border-box;width:min(320px,calc(100vw - 40px));padding-bottom:12vh}
+h1{font:700 44px/1.1 "Frank Ruhl Libre",David,serif;margin:0 0 20px}
+label{display:block}
+#code{box-sizing:border-box;width:100%;height:60px;margin:6px 0 12px;padding:0 14px;font:700 28px/1 Assistant,Arial,sans-serif;letter-spacing:.14em;text-align:center;direction:ltr;color:var(--ink);background:var(--surface);border:1.5px solid var(--ink);border-radius:8px}
+button{width:100%;height:52px;font:700 18px Assistant,Arial,sans-serif;color:var(--on);background:var(--accent);border:0;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+.keep{display:flex;align-items:center;gap:9px;margin-top:14px;color:var(--muted);cursor:pointer} .keep input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+#say{min-height:26px;margin:10px 0 0;color:var(--rej);font-weight:700}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<form id="gate" hidden>
+  <h1>המשתלה</h1>
+  <label for="code">קוד כניסה</label>
+  <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="say">
+  <button id="go">כניסה</button>
+  <label class="keep"><input id="keep" type="checkbox" checked> לזכור במכשיר הזה</label>
+  <p id="say" role="status"></p>
+</form>
+<noscript>כדי לפתוח את האתר צריך להפעיל ג׳אווה־סקריפט בדפדפן.</noscript>
+<script>
+// The pages of this site are encrypted. The code makes the key that opens them; without it there is nothing here to read.
+(function () {
+  var PAGE = 'day', SALT = 'Fp9ACL0oQv9VISaWgFeBlQ==', TURNS = 1500000, PROBE = 'GLpRhqYYcfzLIKNcbk7KPQINmc9B69w9vC2aRqJJCEk=', BUILD = '03a6560732', SLOT = 'hamishtala.key';
+  var $ = function (id) { return document.getElementById(id); };
+  var bytes = function (s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); };
+  var text = function (b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))); };
+  var kept = function () { try { return localStorage.getItem(SLOT) || sessionStorage.getItem(SLOT); } catch (e) { return null; } };
+  function open(key, box) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.subarray(0, 12) }, key, box.subarray(12)); }
+  function use(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); }
+  function keyFrom(code) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: TURNS }, k, 256);
+    });
+  }
+  var file = fetch('p/' + PAGE + '.bin?' + BUILD).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  file.catch(function () {});
+  function show(key) {
+    return file.then(function (b) { return open(key, new Uint8Array(b)); }).then(function (zip) {
+      return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }).then(function (html) { document.open(); document.write(html); document.close(); });
+  }
+  function ask() { $('gate').hidden = false; $('code').focus(); }
+  function trouble() { $('gate').hidden = false; $('say').textContent = 'הדף לא נטען. בדוק את החיבור ונסה שוב.'; $('go').disabled = false; }
+
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { $('gate').hidden = false; $('say').textContent = 'הדפדפן הזה ישן מדי. פתח את האתר בכרום, באדג׳ או בספארי מעודכן.'; $('go').disabled = true; return; }
+  var raw = kept();
+  if (raw) use(bytes(raw)).then(function (key) { return open(key, bytes(PROBE)).then(function () { return show(key).catch(trouble); }, ask); }, ask); else ask();
+
+  var busy = false;
+  $('gate').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = $('code').value.replace(/\D/g, '');
+    if (busy || !code) return;
+    busy = true; $('go').disabled = true; $('say').textContent = '';
+    keyFrom(code).then(function (bits) {
+      return use(bits).then(function (key) {
+        return open(key, bytes(PROBE)).then(function () {
+          try { ($('keep').checked ? localStorage : sessionStorage).setItem(SLOT, text(bits)); } catch (e) { /* the code will be asked for again */ }
+          return show(key).catch(trouble);
+        }, function () { $('say').textContent = 'הקוד לא נכון. נסה שוב.'; $('code').select(); });
+      });
+    }).then(function () { busy = false; if ($('go')) $('go').disabled = false; });
+  });
+  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+})();
+</script>
+</body>
+</html>
